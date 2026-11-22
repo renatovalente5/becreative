@@ -161,6 +161,8 @@ if (construiu) {
     igual(nomes.filter((n, i) => nomes.indexOf(n) !== i), []);
   });
   t('nada de restos de outros sites', () => verdade(!/dream ?art|mimices|rio tinto|gondomar/i.test(ler('index.html') + ler('termos-e-condicoes/index.html'))));
+  // (22 nov 2026, o Renato) a desistência diz o prazo e onde estão as condições, sem empurrar o cliente para desistir
+  t('a desistência sem «sem dar justificação», «basta dizer-nos» nem «como desistir»', () => { for (const p of ['termos-e-condicoes', 'como-funciona']) verdade(!/(?<!in)justifica|motivo|\bbasta\b|vê como|veja como|como desistir/i.test(ler(`${p}/index.html`)), p); });
 }
 // a produção: só com os dados legais (conteúdo de ensaio numa cópia, nunca o content/ dos donos)
 const conteudoProd = path.join(tmp, 'conteudo');
