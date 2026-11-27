@@ -47,6 +47,11 @@ html:not(:has(.topo:focus-within)) { scroll-padding-top: calc(var(--topo) + 16px
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .montra__foto img, .celeb__foto img { transition: none; } }
 html:has(dialog[open]) { overflow: hidden; }
 body { margin: 0; background: var(--papel); color: var(--tinta); font: 400 17px/1.65 var(--f-txt); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+
+/* A página acaba na última linha do rodapé: nada de faixa nem espaço vazio por baixo dele. Nas páginas curtas o
+   rodapé fica no fundo do ecrã e o espaço que sobra fica dentro da página. */
+body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+body > main { flex: 1 0 auto; }
 @media (max-width: 860px) { body { font-size: 16px; } }
 img, picture, video, svg { display: block; max-width: 100%; }
 picture img { width: 100%; height: 100%; object-fit: cover; }
