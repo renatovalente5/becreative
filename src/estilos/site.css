@@ -516,7 +516,9 @@ mark.por-confirmar { background: #F3D9A8; color: #352B2D; padding: 0 .3em; borde
 @media (max-width: 640px) { .contactos { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------------------------------------------------------------- o pedido */
-.pagina-pedido { padding: 44px 0 var(--seccao); }
+/* .contentor: o <body> desta página também tem a classe pagina-pedido, e sem isto ganhava este espaço (a faixa vazia por
+   baixo do rodapé) */
+.contentor.pagina-pedido { padding: 44px 0 var(--seccao); }
 .pedido__grelha { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 50px; align-items: start; }
 .pagina-pedido.vazio .pedido__grelha { grid-template-columns: minmax(0, 1fr); max-width: 640px; margin-inline: auto; }
 .pagina-pedido.vazio .pedido__pecas { display: none; }
