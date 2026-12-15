@@ -92,7 +92,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'becreative-testar-'));
 const construir = (args) => execFileSync('node', [path.join(RAIZ, 'scripts/build.mjs'), '--sem-imagens', ...args], { cwd: RAIZ, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const previa = path.join(tmp, 'previa');
 let construiu = false;
-t('a pré-visualização constrói', () => { construir([`--saida=${previa}`, '--base=/becreative']); construiu = true; });
+t('a pré-visualização constrói', () => { construir([`--saida=${previa}`, '--url=https://pre-visualizacao.example.test']); construiu = true; });
 if (construiu) {
   const ler = (rel) => fs.readFileSync(path.join(previa, rel), 'utf8');
   t('as páginas principais existem', () => {
@@ -113,7 +113,7 @@ if (construiu) {
   t('o catálogo do browser tem as peças e o email', () => {
     const f = fs.readdirSync(path.join(previa, 'assets')).find((x) => x.startsWith('catalogo-'));
     const c = JSON.parse(fs.readFileSync(path.join(previa, 'assets', f), 'utf8'));
-    verdade(c.email === 'creativebe.design20@gmail.com'); verdade(Object.keys(c.produtos).length > 40); verdade(c.produtos['moldura-livro'].url === '/becreative/pecas/moldura-livro/');
+    verdade(c.email === 'creativebe.design20@gmail.com'); verdade(Object.keys(c.produtos).length > 40); verdade(c.produtos['moldura-livro'].url === '/pecas/moldura-livro/');
   });
   t('as categorias sem peças não têm página', () => {
     const cats = JSON.parse(base.categorias);

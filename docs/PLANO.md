@@ -27,7 +27,7 @@ e um backoffice simples, moderno e intuitivo.
    funciona», «Do pedido à entrega») **nem** o fecho com frase feita («Cada escolha dá forma a uma peça
    única»): o Renato mandou tirá-los a 16 nov e não os quer em site nenhum (há um teste que o garante).
    Uma fotografia aparece uma só vez em cada página (escolha automática).
-6. **Domínio**: ainda nenhum. A pré-visualização é no GitHub Pages (`/becreative`), noindex; o domínio e
+6. **Domínio**: ainda nenhum. A pré-visualização é num Worker da Cloudflare só de ficheiros (`becreative-site`, desde 14 dez 2026), noindex; o domínio e
    a Cloudflare (Worker do `worker/www.js`) ficam para quando os donos aceitarem.
 
 ## 1. O que falta pedir aos donos (só o que a lei pede e só eles sabem)
@@ -40,8 +40,8 @@ Com isto, `--producao` constrói (sem isto, pára: as regras exigem o nome e o N
 
 ## 2. Para pôr no ar
 
-1. Repositório `renatovalente5/becreative` (público, como os outros) com o GitHub Pages por Actions
-   (`pre-visualizacao.yml`) → https://renatovalente5.github.io/becreative/
+1. Repositório `renatovalente5/becreative` (público, como os outros) com a pré-visualização num Worker da
+   Cloudflare por Actions (`pre-visualizacao.yml`; o endereço está na variável `SITE_URL`)
 2. O painel (`~/Websites/becreative-painel`): GitHub App, email de entrada, segredo, Worker — quando
    houver domínio (backoffice.<domínio>).
 3. No dia do domínio: zona na Cloudflare, Worker do site com os dois Custom Domains, `--producao`, Search

@@ -6,7 +6,8 @@
 // imagens do scripts/imagens.py, a biblioteca legal-comum e as guardas do fim.
 //
 //   node scripts/build.mjs                         local, em http://localhost:4960/
-//   node scripts/build.mjs --base=/becreative      pré-visualização no GitHub Pages
+//   node scripts/build.mjs --url=<SITE_URL>        pré-visualização no Worker da Cloudflare, na raiz (o CI lê o
+//                                                  SITE_URL das variáveis do repositório; noindex)
 //   node scripts/build.mjs --dominio               o domínio ANTES de abrir: na raiz, com o _headers,
 //                                                  mas fechado aos motores de busca
 //   node scripts/build.mjs --producao              o domínio aberto: aos motores de busca, e RECUSA
@@ -38,11 +39,13 @@ const producao = args.includes('--producao');
 const dominio = producao || args.includes('--dominio');
 const base = dominio ? '' : (args.find((a) => a.startsWith('--base='))?.slice(7) || '').replace(/\/$/, '');
 const semImagens = args.includes('--sem-imagens');
+// O endereço da pré-visualização (o Worker, na raiz): sem prefixo de caminho.
+const urlPre = (args.find((a) => a.startsWith('--url='))?.slice(6) || '').replace(/\/$/, '');
 
 // O domínio ainda não existe (os donos ainda não disseram): o canonical, o sitemap e os cartões de
 // partilha seguem-no quando houver. Até lá, a pré-visualização.
 const DOMINIO = process.env.DOMINIO || 'becreative.pt';
-const ORIGEM = dominio ? `https://${DOMINIO}` : (base ? 'https://renatovalente5.github.io' : 'http://localhost:4960');
+const ORIGEM = dominio ? `https://${DOMINIO}` : (urlPre || (base ? 'https://renatovalente5.github.io' : 'http://localhost:4960'));
 
 const erros = [];
 const avisos = [];
@@ -288,7 +291,7 @@ function identificacao() {
 }
 
 const CONFIG_PRIVACIDADE = {
-  alojamento: dominio ? 'cloudflare' : 'github-pages', dns: dominio ? 'cloudflare' : undefined, email: 'google',
+  alojamento: 'cloudflare', dns: dominio ? 'cloudflare' : undefined, email: 'google',
   instagram: Boolean(site.contactos.instagram), facebookPage: Boolean(site.contactos.facebook), whatsapp: Boolean(site.contactos.whatsapp),
   manutencao: { nome: 'Renato Valente', papel: 'subcontratante' },
   repositorioPublico: true,
@@ -296,7 +299,7 @@ const CONFIG_PRIVACIDADE = {
 const TRANSFERENCIA = { DPF: 'EUA: consta da lista do Data Privacy Framework (decisão de adequação da Comissão Europeia)', UE: 'Sem transferência: os dados ficam na União Europeia' };
 function destinatariosComExtras() {
   const html = destinatariosHtml(CONFIG_PRIVACIDADE);
-  if (!dominio) return html;   // no GitHub Pages o GitHub já lá está, como alojamento
+  if (!dominio) return html;   // a pré-visualização: o alojamento é a Cloudflare; o GitHub (só o código) entra com o domínio
   const d = CATALOGO_DESTINATARIOS.github;
   const extra = `<tr><td>${esc(d.nome)}</td><td>${esc('código do site e publicação automática (GitHub Actions): não leva dados de clientes')}</td><td>${esc(d.pais)}</td><td>${esc(TRANSFERENCIA[d.transferencia] || 'Por confirmar')}</td></tr>`;
   return html.replace('</tbody>', `${extra}\n</tbody>`);
@@ -409,12 +412,11 @@ ${indexaveis.map((s) => `  <url><loc>${ctx.absoluto(s.caminho)}</loc><lastmod>${
 fs.writeFileSync(path.join(SAIDA, 'robots.txt'), producao
   ? `User-agent: *\nAllow: /\n\nSitemap: ${ctx.absoluto('/sitemap.xml')}\n`
   : 'User-agent: facebookexternalhit\nAllow: /\n\nUser-agent: WhatsApp\nAllow: /\n\nUser-agent: *\nDisallow: /\n');
-if (dominio) {
+if (dominio || urlPre) {
   const umAno = '  Cache-Control: public, max-age=31536000, immutable\n';
   const seguranca = '/*\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: SAMEORIGIN\n  Content-Security-Policy: frame-ancestors \'self\'\n  Referrer-Policy: strict-origin-when-cross-origin\n  Strict-Transport-Security: max-age=86400\n';
   fs.writeFileSync(path.join(SAIDA, '_headers'), seguranca + ['/assets/site-*', '/assets/catalogo-*', '/assets/video/*'].map((r) => `${r}\n${umAno}`).join(''));
 }
-fs.writeFileSync(path.join(SAIDA, '.nojekyll'), '');
 
 // ---------------------------------------------------------------- verificação do que saiu
 const problemas = [];
@@ -476,4 +478,4 @@ for (const c of categorias.filter((k) => !categoriasComPecas.includes(k))) {
 if (problemas.length) parar(`A publicação parou: o site saiu com ${problemas.length} problemas.`, [...new Set(problemas)].slice(0, 60).map((p) => `Gerador: ${p}`), { tecnico: true });
 
 for (const a of avisos) console.warn(`  ! ${a}`);
-console.log(`site: ${saidas.length} páginas em ${path.relative(RAIZ, SAIDA) || '.'}/ (${producao ? `produção, ${DOMINIO}` : dominio ? `${DOMINIO}, ainda fechado aos motores de busca` : base ? `pré-visualização, ${ORIGEM}${base}/` : 'local'}), ${produtos.length} peças, ${categoriasComPecas.length} categorias, ${celebracoes.length} celebrações, hoje ${hoje}`);
+console.log(`site: ${saidas.length} páginas em ${path.relative(RAIZ, SAIDA) || '.'}/ (${producao ? `produção, ${DOMINIO}` : dominio ? `${DOMINIO}, ainda fechado aos motores de busca` : base || urlPre ? `pré-visualização, ${ORIGEM}${base}/` : 'local'}), ${produtos.length} peças, ${categoriasComPecas.length} categorias, ${celebracoes.length} celebrações, hoje ${hoje}`);

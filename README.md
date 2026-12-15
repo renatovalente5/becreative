@@ -8,6 +8,8 @@ personalizado para batizados, casamentos e outras celebrações.
 nomes) e envia-se por email ou pelo Instagram, com a mensagem já escrita. A BE!Creative responde com o
 orçamento e o prazo; a encomenda fica feita quando o cliente o aceita.
 
+- **Pré-visualização:** Worker da Cloudflare só de ficheiros (`becreative-site`, desde 14 dez 2026;
+  `.github/workflows/pre-visualizacao.yml`), na raiz do endereço workers.dev da variável `SITE_URL` do repositório, noindex.
 - **O desenho é próprio**: a proposta C, «Papelaria» (escolhida pelo Renato a 16 nov 2026) — papel claro
   (#F7F4EF), o bordô do logótipo (#79232E) nos títulos e botões, cabeças ao centro com uma palavra
   manuscrita por cima; Gloock nos títulos, Pinyon Script no manuscrito, Red Hat Text no texto.
@@ -20,7 +22,7 @@ orçamento e o prazo; a encomenda fica feita quando o cliente o aceita.
 ```bash
 python3 scripts/imagens.py               # as versões web das fotografias (Pillow), para .cache/imagens
 node scripts/build.mjs                   # o site em _site/ (python3 -m http.server 4960 --directory _site)
-node scripts/build.mjs --base=/becreative   # como no GitHub Pages
+node scripts/build.mjs --url=http://localhost:4960   # a pré-visualização, na raiz (noindex)
 node scripts/build.mjs --producao        # como no domínio: pára se faltar um dado que a lei pede
 node scripts/testar.mjs                  # os testes
 ```

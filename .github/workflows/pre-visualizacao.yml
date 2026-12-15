@@ -1,14 +1,18 @@
-# A PRÉ-VISUALIZAÇÃO do site da BE!Creative, no GitHub Pages: https://renatovalente5.github.io/becreative/
+# A PRÉ-VISUALIZAÇÃO do site da BE!Creative, num Worker da Cloudflare só de ficheiros (becreative-site), na raiz do
+# endereço workers.dev. Desde 14 dez 2026 já não está no GitHub Pages: nenhum site do Renato fica lá.
 #
-# Enquanto não há domínio (os donos ainda não o escolheram), cada envio para a main constrói o site com
-# --base=/becreative (noindex, dados legais por escrever como lembretes «[por confirmar: …]») e
-# publica-o aqui, para os donos verem e para o painel gravar. A BE!Creative não vende no site (é um
-# catálogo com pedidos de orçamento); quando houver domínio, o site passa para a Cloudflare (o Worker
-# do wrangler.jsonc) e este workflow passa a pôr aqui uma página que reencaminha para o domínio.
+# Enquanto não há domínio (os donos ainda não o escolheram), cada envio para a main constrói o site (noindex, dados
+# legais por escrever como lembretes «[por confirmar: …]») e publica-o, para os donos verem e para o painel gravar. O
+# endereço está na variável do repositório SITE_URL (Settings → Secrets and variables → Actions → Variables), nunca
+# escrito nos ficheiros (o repositório é público). A BE!Creative não vende no site (é um catálogo com pedidos de
+# orçamento); quando houver domínio, o site passa para o domínio (o Worker do wrangler.jsonc).
 #
-# O PAINEL (renatovalente5/becreative-painel) acompanha as corridas deste workflow: o job «publicar»
-# acabado bem quer dizer «publicado»; as razões de uma publicação parada são as anotações ::error do
-# build.
+# DOIS JOBS: o «construir» (sem segredos: testa, constrói e embrulha a _site num artefacto) e o «publicar» (só ele tem
+# o token CLOUDFLARE_API_TOKEN e a variável CLOUDFLARE_ACCOUNT_ID: sem checkout, confere o embrulho, escreve a
+# configuração do wrangler aqui e publica).
+#
+# O PAINEL (renatovalente5/becreative-painel) acompanha as corridas deste workflow: o job «publicar» acabado bem quer
+# dizer «publicado»; as razões de uma publicação parada são as anotações ::error do build.
 name: Pré-visualização
 
 on:
@@ -58,7 +62,12 @@ jobs:
       - name: Testar o gerador
         run: if [ -f scripts/testar.mjs ]; then node scripts/testar.mjs; else echo 'sem scripts/testar.mjs'; fi
       - name: Construir a pré-visualização
-        run: node scripts/build.mjs --base=/becreative --sem-imagens
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          set -euo pipefail
+          test -n "${SITE_URL:-}" || { echo "::error title=Publicação::Falta a variável SITE_URL do repositório (o endereço da pré-visualização)."; exit 1; }
+          node scripts/build.mjs --url="$SITE_URL" --sem-imagens
       - name: Conferir o que sai
         run: |
           set -euo pipefail
@@ -66,21 +75,99 @@ jobs:
           test -f _site/404.html   || { echo "FALTA _site/404.html"; exit 1; }
           test -z "$(find _site -name '*.md')" || { echo ".md NÃO devia ser publicado"; exit 1; }
           grep -q 'name="robots" content="noindex' _site/index.html || { echo "a pré-visualização tem de ser noindex"; exit 1; }
+          if grep -rlIE '(github\.io|/becreative/)' _site; then echo "sobrou o endereço do GitHub Pages ou o prefixo /becreative/"; exit 1; fi
           echo "ok: $(find _site -type f | wc -l | tr -d ' ') ficheiros"
-      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+      - name: Preparar para a Cloudflare
+        run: bash scripts/preparar-cloudflare.sh _site
+      - name: Embrulhar o site
+        run: tar -czf site.tgz -C _site .
+      - name: Guardar o site construído
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          path: ./_site
-
+          name: site
+          path: site.tgz
+          if-no-files-found: error
+          retention-days: 7
   publicar:
     needs: construir
     runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.publicacao.outputs.page_url }}
+    permissions: {}
     steps:
-      - id: publicacao
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Buscar o site construído
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: site
+      - name: Preparar o site
+        run: |
+          set -euo pipefail
+          test "$(ls -A)" = "site.tgz" || { echo "o artefacto traz mais do que o site.tgz: $(ls -A | tr '\n' ' ')"; exit 1; }
+          tar -tzf site.tgz > nomes.txt
+          tar -tvzf site.tgz > tipos.txt
+          if grep -Eq '(^/|(^|/)\.\.(/|$))' nomes.txt; then echo "caminhos proibidos no embrulho"; exit 1; fi
+          if grep -Evq '^[-d]' tipos.txt; then echo "ligações ou ficheiros especiais no embrulho"; grep -Ev '^[-d]' tipos.txt; exit 1; fi
+          rm nomes.txt tipos.txt
+          mkdir _site && tar -xzf site.tgz -C _site && rm site.tgz
+          test -f _site/index.html  || { echo "FALTA _site/index.html"; exit 1; }
+          test -f _site/404.html    || { echo "FALTA _site/404.html"; exit 1; }
+          test -f _site/_redirects  || { echo "FALTA _site/_redirects"; exit 1; }
+          test -z "$(find _site -name '*.md')" || { echo ".md NÃO devia ser publicado"; exit 1; }
+          for x in .git .github scripts src content media node_modules wrangler.json wrangler.jsonc wrangler.toml .dev.vars .env worker; do
+            test ! -e "_site/$x" || { echo "$x NÃO devia ser publicado"; exit 1; }
+          done
+          # OS VÍDEOS PRECISAM DE PEDIDOS POR INTERVALOS: os ficheiros de um Worker ignoram o Range (a um «bytes=0-1»
+          # respondem 200 com o ficheiro inteiro) e o Safari do iOS só toca vídeo servido por intervalos. Este script só
+          # corre nas pastas dos vídeos (run_worker_first); tudo o resto é servido direto como ficheiro. Lê o ficheiro
+          # pelo ASSETS (com o _headers) e corta UM intervalo; vários, ou um mal escrito, levam o ficheiro inteiro
+          # (RFC 9110, 14.2).
+          cat > intervalos.js <<'JS'
+          const PASTAS = ['/assets/video/'];
+          export default {
+            async fetch(request, env) {
+              const res = await env.ASSETS.fetch(request);
+              const metodo = request.method;
+              if (res.status !== 200 || (metodo !== 'GET' && metodo !== 'HEAD')) return res;
+              const caminho = new URL(request.url).pathname;
+              if (!PASTAS.some((p) => caminho.startsWith(p))) return res;
+              const h = new Headers(res.headers);
+              h.set('accept-ranges', 'bytes');
+              const pedido = request.headers.get('range');
+              const m = pedido ? /^bytes=(\d*)-(\d*)$/.exec(pedido.trim()) : null;
+              if (!m || (m[1] === '' && m[2] === '')) return new Response(metodo === 'HEAD' ? null : res.body, { status: 200, headers: h });
+              const cheio = metodo === 'HEAD' ? await env.ASSETS.fetch(new Request(request.url, { headers: request.headers })) : res;
+              const corpo = await cheio.arrayBuffer();
+              const total = corpo.byteLength;
+              let ini; let fim;
+              if (m[1] === '') { ini = Math.max(0, total - Number(m[2])); fim = total - 1; } else {
+                ini = Number(m[1]);
+                fim = m[2] === '' ? total - 1 : Math.min(Number(m[2]), total - 1);
+              }
+              if (ini > fim || ini >= total) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${total}`, 'accept-ranges': 'bytes' } });
+              h.set('content-range', `bytes ${ini}-${fim}/${total}`);
+              h.set('content-length', String(fim - ini + 1));
+              return new Response(metodo === 'HEAD' ? null : corpo.slice(ini, fim + 1), { status: 206, headers: h });
+            },
+          };
+          JS
+          cat > wrangler.json <<JSON
+          {
+            "name": "becreative-site",
+            "compatibility_date": "2026-12-01",
+            "main": "intervalos.js",
+            "assets": { "directory": "./_site", "binding": "ASSETS", "run_worker_first": ["/assets/video/*"], "html_handling": "none", "not_found_handling": "404-page" },
+            "workers_dev": true,
+            "preview_urls": false
+          }
+          JSON
+          cat wrangler.json
+          echo "ok: $(find _site -type f | wc -l | tr -d ' ') ficheiros"
+      - name: Publicar na Cloudflare
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.145.0'
+          command: deploy --config wrangler.json
+
